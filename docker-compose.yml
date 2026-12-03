@@ -1,0 +1,19 @@
+services:
+  year-in-sound:
+    build: .
+    container_name: year-in-sound
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      PLEX_URL: http://192.168.1.10:32400   # your Plex server (not localhost — that's the container itself)
+      PLEX_TOKEN: ${PLEX_TOKEN}             # put PLEX_TOKEN=... in a .env file next to this one
+      PLEX_USERS: ""                        # blank = server owner; "all"; or "alice,bob"
+      # YEAR: 2026                          # default: current year
+      # LIBRARIES: "Music"                  # default: every music library
+      REFRESH_HOURS: 24
+      TZ: America/New_York                  # for the "when you listen" stats
+    volumes:
+      - year-in-sound-data:/data
+volumes:
+  year-in-sound-data:
