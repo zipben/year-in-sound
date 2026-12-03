@@ -2,12 +2,23 @@
 
 A story-style music year in review, built from your Plex play history. Tap through full-screen slides showing your top artists, songs and albums, total minutes, genres, month-by-month favorites, listening habits, milestones and new discoveries. Each slide plays a 30-second clip of the song it's about.
 
+![Year in Sound slides](docs/hero.jpg)
+
+<table>
+<tr>
+<td><img src="docs/screenshots/03-top-artist.jpg" width="200"><br><sub>Top artist</sub></td>
+<td><img src="docs/screenshots/05-top-albums.jpg" width="200"><br><sub>Top albums</sub></td>
+<td><img src="docs/screenshots/06-monthly-number-ones.jpg" width="200"><br><sub>Each month's #1 (tap to hear)</sub></td>
+<td><img src="docs/screenshots/08-discoveries.jpg" width="200"><br><sub>New discoveries</sub></td>
+</tr>
+</table>
+
 It talks to Plex only through its HTTP API, so it works with any Plex Media Server (Linux, Windows, macOS, NAS or Docker) that the machine running it can reach. All you need is the server's URL and a Plex token.
 
 ## Quick start (Docker)
 
 ```sh
-git clone <this repo> year-in-sound && cd year-in-sound
+git clone https://github.com/zipben/year-in-sound.git && cd year-in-sound
 echo "PLEX_TOKEN=your-token-here" > .env
 # edit docker-compose.yml: set PLEX_URL to your server's LAN address, and TZ
 docker compose up -d --build
@@ -67,3 +78,7 @@ Slides don't advance on their own. To make them advance on a timer, set `const A
 ## Privacy
 
 The site has no login, and it shows a listening history along with clips of your music. Keep it on your LAN or VPN (Tailscale works well) rather than exposing it to the internet. The Plex token is never written into the site. Only `data.json`, cover images and clips are.
+
+## License
+
+MIT
