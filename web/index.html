@@ -132,6 +132,9 @@ p.sub{font-size:18px;line-height:1.35;color:var(--dim);font-weight:500}
 .tl:before{content:"";position:absolute;left:-21px;top:6px;width:12px;height:12px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px rgba(250,45,72,.25)}
 .tl b{font-size:22px;font-weight:900;letter-spacing:-.02em}
 .tl span{display:block;font-size:13px;color:var(--dim);margin-top:2px}
+.tl[data-song]{cursor:pointer;border-radius:10px;padding:4px 8px;margin-left:-8px;transition:background .3s}
+.tl.playing{background:rgba(255,255,255,.14)}
+.tl[data-song]:before{left:-13px}
 
 /* summary */
 .card{border-radius:24px;padding:20px;background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.05));backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.12)}
@@ -224,6 +227,9 @@ $('#pauseBtn').onclick = e => { e.stopPropagation(); setPaused(!paused); };
 /* ---------- slides ---------- */
 const A = D.top_artists, S = D.top_songs, AL = D.top_albums;
 const at = (a,i) => a[Math.min(i,a.length-1)];
+const hlFirst = el => el.querySelector('.list [data-song]')?.classList.add('playing');
+const hlLast = (el,sel) => { const r=[...el.querySelectorAll(sel+'[data-song]')]; r.at(-1)?.classList.add('playing'); };
+const songAttr = o => o && o.clip ? ` data-clip data-song='${esc(JSON.stringify(o))}'` : ' data-clip';
 const days = (D.minutes/1440);
 const maxMonth = Math.max(...D.months.map(m=>m.minutes));
 const maxHour = Math.max(...D.hours);
@@ -285,14 +291,14 @@ add({ song:A[0].top_song, backdrop:A[0].image, dur:10000, html:`
   </div>`});
 
 // 5 artist milestones
-if (D.artist_milestones.length) add({ song:A[0].top_song, backdrop:A[0].image, html:`
+if (D.artist_milestones.length) add({ song:D.artist_milestones.at(-1).track||A[0].top_song, backdrop:A[0].image, onEnter:el=>hlLast(el,'.tl'), html:`
   ${bgImg(A[0].image)}
   <div class="kicker rise">Milestones with ${esc(A[0].name)}</div>
   <h2 class="rise" style="--d:.1s">You hit ${fmt(D.artist_milestones.at(-1).minutes)} minutes by ${date(D.artist_milestones.at(-1).date)}.</h2>
-  <div class="timeline">${D.artist_milestones.map((m,i)=>`<div class="tl rise" style="--d:${.4+i*.25}s"><b>${fmt(m.minutes)} minutes</b><span>${date(m.date)} · ${esc(m.song)}</span></div>`).join('')}</div>`});
+  <div class="timeline">${D.artist_milestones.map((m,i)=>`<div class="tl rise" style="--d:${.4+i*.25}s"${songAttr(m.track)}><b>${fmt(m.minutes)} minutes</b><span>${date(m.date)} · ${esc(m.song)}</span></div>`).join('')}</div>`});
 
 // 6 top artists list
-add({ song:at(A,1).top_song, backdrop:at(A,1).image, dur:12000, html:`
+add({ song:A[0].top_song, backdrop:A[0].image, dur:12000, onEnter:hlFirst, html:`
   ${bgGrad('#bf5af2','#fa2d48')}
   <div class="kicker rise">Top artists</div>
   <h1 class="rise" style="--d:.1s">On repeat all year.</h1>
@@ -311,7 +317,7 @@ add({ song:S[0], backdrop:S[0].cover, dur:10000, html:`
   </div>`});
 
 // 8 top songs list
-add({ song:at(S,1), backdrop:at(S,1).cover, dur:14000, html:`
+add({ song:S[0], backdrop:S[0].cover, dur:14000, onEnter:hlFirst, html:`
   ${bgGrad('#ff375f','#ff9f0a')}
   <div class="kicker rise">Top songs</div>
   <h1 class="rise" style="--d:.1s">Your ${D.year} soundtrack.</h1>
@@ -330,14 +336,14 @@ add({ song:AL[0].top_song, backdrop:AL[0].cover, dur:10000, html:`
   </div>`});
 
 // 10 top albums list
-add({ song:at(AL,1).top_song, backdrop:at(AL,1).cover, dur:12000, html:`
+add({ song:AL[0].top_song, backdrop:AL[0].cover, dur:12000, onEnter:hlFirst, html:`
   ${bgGrad('#30d158','#0a84ff')}
   <div class="kicker rise">Top albums</div>
   <h1 class="rise" style="--d:.1s">Front to back.</h1>
   <div class="list">${AL.map((a,i)=>listRow(i,a,'album')).join('')}</div>`});
 
 // 11 genres
-if (D.genres.length) add({ song:at(AL,2).top_song, backdrop:at(AL,2).cover, html:`
+if (D.genres.length) add({ song:D.genres[0].song||S[0], backdrop:(D.genres[0].song||S[0]).cover, html:`
   ${bgGrad('#5e5ce6','#ff2d55')}
   <div class="kicker rise">Top genres</div>
   <h1 class="rise" style="--d:.1s">Mostly ${esc(D.genres[0].name)}.</h1>
@@ -362,7 +368,7 @@ add({ song:D.months.find(m=>m.song)?.song, backdrop:A[0].image, dur:15000, onEnt
   <div class="grid12">${D.months.map((m,i)=>m.artist?`<div class="c pop" style="--d:${.3+i*.06}s" data-song='${esc(JSON.stringify(m.song))}'>${img(m.artist_image)}<div><b>${MON[i].slice(0,3)}</b>${esc(m.artist)}</div></div>`:`<div class="c" style="opacity:.3"><div><b>${MON[i].slice(0,3)}</b>—</div></div>`).join('')}</div>`});
 
 // 14 time of day
-add({ song:at(S,3), backdrop:at(S,3).cover, html:`
+add({ song:D.peak_song||S[0], backdrop:(D.peak_song||S[0]).cover, html:`
   ${bgGrad('#ffd60a','#ff375f')}
   <div class="kicker rise">When you listen</div>
   <h1 class="rise" style="--d:.1s">You're ${/^[AEIOU]/.test(D.persona)?'an':'a'} ${esc(D.persona)}.</h1>
@@ -371,7 +377,7 @@ add({ song:at(S,3), backdrop:at(S,3).cover, html:`
   <div class="hl"><span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span><span>11 PM</span></div>`});
 
 // 15 biggest day
-add({ song:at(S,4), backdrop:at(S,4).cover, onEnter:el=>countUp($('.huge',el),D.big_day.minutes), html:`
+add({ song:D.big_day.song||S[0], backdrop:(D.big_day.song||S[0]).cover, onEnter:el=>countUp($('.huge',el),D.big_day.minutes), html:`
   ${bgGrad('#64d2ff','#5e5ce6')}
   <div class="kicker rise">Your biggest day</div>
   <h1 class="rise" style="--d:.1s">${date(D.big_day.date)}</h1>
@@ -381,7 +387,7 @@ add({ song:at(S,4), backdrop:at(S,4).cover, onEnter:el=>countUp($('.huge',el),D.
 
 // 16 discoveries
 const NA = D.new_artists.top;
-if (NA.length) add({ song:NA[0].top_song, backdrop:NA[0].image, dur:10000, html:`
+if (NA.length) add({ song:NA[0].top_song, backdrop:NA[0].image, dur:10000, onEnter:hlFirst, html:`
   ${bgImg(NA[0].image)}
   <div class="kicker rise">New discoveries</div>
   <h1 class="rise" style="--d:.1s">${fmt(D.new_artists.count)} artists were new to you.</h1>
@@ -389,11 +395,12 @@ if (NA.length) add({ song:NA[0].top_song, backdrop:NA[0].image, dur:10000, html:
   <div class="list">${NA.map((a,i)=>listRow(i,a,'artist')).join('')}</div>`});
 
 // 17 overall milestones
-if (D.milestones.length) add({ song:at(S,5), backdrop:at(S,5).cover, dur:10000, html:`
+if (D.milestones.length) add({ song:D.milestones.at(-1).track||S[0], backdrop:(D.milestones.at(-1).track||S[0]).cover, dur:10000, onEnter:el=>hlLast(el,'.tl'), html:`
   ${bgGrad('#fa2d48','#ff9f0a')}
   <div class="kicker rise">Milestones</div>
   <h2 class="rise" style="--d:.1s">The songs that took you over the line.</h2>
-  <div class="timeline">${D.milestones.map((m,i)=>`<div class="tl rise" style="--d:${.4+i*.25}s"><b>${fmt(m.minutes)} minutes</b><span>${date(m.date)} · ${esc(m.song)} — ${esc(m.artist)}</span></div>`).join('')}</div>`});
+  <p class="sub rise" style="--d:.2s;font-size:15px">Tap one to hear it.</p>
+  <div class="timeline">${D.milestones.map((m,i)=>`<div class="tl rise" style="--d:${.4+i*.25}s"${songAttr(m.track)}><b>${fmt(m.minutes)} minutes</b><span>${date(m.date)} · ${esc(m.song)} — ${esc(m.artist)}</span></div>`).join('')}</div>`});
 
 // 18 summary
 add({ song:S[0], backdrop:A[0].image, dur:20000, html:`

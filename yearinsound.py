@@ -155,7 +155,9 @@ def build_user(plex, cfg, account_id, user_name, out, sections):
     by_song = collections.defaultdict(lambda: dict(ms=0, n=0))
     by_album = collections.defaultdict(lambda: dict(ms=0, n=0, songs=collections.Counter()))
     by_month = collections.defaultdict(lambda: dict(ms=0, n=0, artists=collections.Counter(), songs=collections.Counter()))
-    by_day = collections.defaultdict(lambda: dict(ms=0, n=0, artists=collections.Counter()))
+    by_day = collections.defaultdict(lambda: dict(ms=0, n=0, artists=collections.Counter(), songs=collections.Counter()))
+    hour_songs = collections.defaultdict(collections.Counter)
+    genre_songs = collections.defaultdict(collections.Counter)
     by_hour, by_weekday, genre_ms = collections.Counter(), collections.Counter(), collections.Counter()
     song_meta = {}
     for p in plays:
@@ -166,10 +168,10 @@ def build_user(plex, cfg, account_id, user_name, out, sections):
         if sk not in song_meta or (p["t"] and not song_meta[sk]["t"]): song_meta[sk] = p
         al = by_album[(p["album_artist"], p["album"])]; al["ms"] += p["ms"]; al["n"] += 1; al["songs"][sk] += 1
         m = by_month[p["when"].month]; m["ms"] += p["ms"]; m["n"] += 1; m["artists"][p["artist"]] += p["ms"]; m["songs"][sk] += 1
-        d = by_day[p["when"].date()]; d["ms"] += p["ms"]; d["n"] += 1; d["artists"][p["artist"]] += 1
-        by_hour[p["when"].hour] += p["ms"]; by_weekday[p["when"].weekday()] += p["ms"]
+        d = by_day[p["when"].date()]; d["ms"] += p["ms"]; d["n"] += 1; d["artists"][p["artist"]] += 1; d["songs"][sk] += 1
+        by_hour[p["when"].hour] += p["ms"]; hour_songs[p["when"].hour][sk] += 1; by_weekday[p["when"].weekday()] += p["ms"]
         g = p["t"] and genre_of(p["t"])
-        if g: genre_ms[g] += p["ms"]
+        if g: genre_ms[g] += p["ms"]; genre_songs[g][sk] += 1
     total_ms = sum(p["ms"] for p in plays)
 
     # ---- media ----
@@ -246,7 +248,7 @@ def build_user(plex, cfg, account_id, user_name, out, sections):
             if not fn(p): continue
             acc += p["ms"]
             while si < len(steps) and acc >= steps[si] * 60000:
-                res.append(dict(minutes=steps[si], date=str(p["when"].date()), song=p["title"], artist=p["credit"])); si += 1
+                res.append(dict(minutes=steps[si], date=str(p["when"].date()), song=p["title"], artist=p["credit"], sk=(p["artist"], p["title"]))); si += 1
         return res
     ta = top_artists[0]
     milestones = crossings(lambda p: True, [s for s in (1000, 5000, 10000, 25000, 50000, 75000, 100000, 150000) if s * 60000 <= total_ms])
@@ -267,6 +269,8 @@ def build_user(plex, cfg, account_id, user_name, out, sections):
                            artist_image=artist_obj(top_a, False)["image"], song=song_obj(top_s)))
 
     log(f"{user_name}: rendering media")
+    for m in milestones + artist_milestones:
+        m["track"] = song_obj(m.pop("sk"))
     data = dict(
         user=user_name, year=Y, generated=dt.datetime.now().isoformat(timespec="minutes"),
         history_start=str(dt.datetime.fromtimestamp(int(hist[0]["viewedAt"])).date()),
@@ -276,12 +280,13 @@ def build_user(plex, cfg, account_id, user_name, out, sections):
         top_artists=[artist_obj(a) for a in top_artists[:10]],
         top_songs=[song_obj(s) for s in top_songs[:10]],
         top_albums=[album_obj(a) for a in top_albums[:10]],
-        genres=[dict(name=g, minutes=mins(ms), pct=round(100 * ms / sum(genre_ms.values()), 1)) for g, ms in genre_ms.most_common(6)],
+        genres=[dict(name=g, minutes=mins(ms), pct=round(100 * ms / sum(genre_ms.values()), 1), song=song_obj(genre_songs[g].most_common(1)[0][0], i == 0)) for i, (g, ms) in enumerate(genre_ms.most_common(6))],
         months=months, top_month=max(months, key=lambda m: m["minutes"])["month"],
-        hours=[mins(by_hour[h]) for h in range(24)], peak_hour=peak_hour, persona=persona,
+        hours=[mins(by_hour[h]) for h in range(24)], peak_hour=peak_hour, peak_song=song_obj(hour_songs[peak_hour].most_common(1)[0][0]), persona=persona,
         top_weekday=["Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays", "Sundays"][max(range(7), key=lambda d: by_weekday[d])],
         streak=dict(days=best, start=str(best_end - dt.timedelta(days=best - 1)), end=str(best_end)),
-        big_day=dict(date=str(big_day), minutes=mins(bd["ms"]), plays=bd["n"], artist=bd["artists"].most_common(1)[0][0]),
+        big_day=dict(date=str(big_day), minutes=mins(bd["ms"]), plays=bd["n"], artist=bd["artists"].most_common(1)[0][0],
+                     song=song_obj(max((k for k in bd["songs"] if k[0] == bd["artists"].most_common(1)[0][0]), key=lambda k: bd["songs"][k]))),
         new_artists=dict(count=len(new_all), top=[artist_obj(a) for a in new_artists[:5]]),
         milestones=milestones, artist_milestones=artist_milestones,
     )
