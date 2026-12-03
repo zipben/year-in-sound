@@ -487,6 +487,7 @@ stage.addEventListener('pointerup', e=>{
     return;
   }
   if (e.target.closest('#again')){ go(0); return; }
+  if (e.target.closest('[data-clip]')) return; // list rows are tap-to-play only, never navigate
   const r = stage.getBoundingClientRect();
   if (e.clientX - r.left < r.width*0.3) go(idx-1); else if (idx < slides.length-1) go(idx+1);
 });
